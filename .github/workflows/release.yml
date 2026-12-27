@@ -1,0 +1,25 @@
+name: 发布
+on:
+  push:
+    paths: [.github/workflows/release.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: 96aa2d3e4de5b4a54e775f69752f22c2e1f3cfd5948df83c9758f65da05598a3
+          OLD: 945718158
+        run: |
+          set -e
+          src=$(gh api "repos/$R/releases" --jq '[.[]|select(.draft and .tag_name=="upload-tmp")][0].assets[0].id')
+          gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$src" > SealOfEvil-1.0-setup.new.exe
+          echo "$SHA  SealOfEvil-1.0-setup.new.exe" | sha256sum -c
+          gh release upload v1.0 SealOfEvil-1.0-setup.new.exe -R "$R"
+          new=$(gh api "repos/$R/releases/tags/v1.0" --jq ".assets[]|select(.name==\"SealOfEvil-1.0-setup.new.exe\" and .state==\"uploaded\" and .digest==\"sha256:$SHA\")|.id")
+          test -n "$new"
+          gh api -X DELETE "repos/$R/releases/assets/$OLD"
+          gh api -X PATCH "repos/$R/releases/assets/$new" -f name=SealOfEvil-1.0-setup.exe --jq .name
